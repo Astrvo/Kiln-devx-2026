@@ -44,7 +44,8 @@ To deploy the frontend from this repository as well, move the repository to a Gi
 2. Choose **Add New > Project** and import the repository.
 3. Set **Root Directory** to `frontend`. Vercel detects Next.js, and `frontend/vercel.json` supplies the install and build commands: they build `../shared` and `../off-chain` first. Leave "Include files outside the root directory in the Build Step" on (the default).
 4. Environment variables. With none set, the build uses the simulated lock (`NEXT_PUBLIC_USE_TX_STUB=1`) and the Solver at `https://kiln-solver.onrender.com`. If Render gave the Solver another address, add `NEXT_PUBLIC_SOLVER_URL` with that address.
-5. Click **Deploy**. The site is at `https://<project>.vercel.app`.
+5. For AI strategies, add `DEEPSEEK_API_KEY` to the frontend project's server environment for each deployment you want to enable. Never prefix this key with `NEXT_PUBLIC_`. The Next.js route calls DeepSeek directly using Node.js. Without a key, users can still choose standard borrowing.
+6. Click **Deploy**. The site is at `https://<project>.vercel.app`.
 
 ## 3. Connect the two
 

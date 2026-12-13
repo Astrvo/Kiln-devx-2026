@@ -20,6 +20,14 @@ Open http://localhost:3000, click **Connect wallet > Try with a demo wallet**, a
 
 Settings live in `frontend/.env.local` (copy `.env.example`). The defaults run against the mock Solver with a simulated lock.
 
+## AI strategies
+
+Set `DEEPSEEK_API_KEY` in the frontend's server environment and restart the app. The Next.js handler for `POST /api/agent/plan` calls DeepSeek directly with Node.js `fetch`. No Python environment is required. Never expose the key via `NEXT_PUBLIC_*`.
+
+The default model is `deepseek-flash`. Override it with `DEEPSEEK_MODEL` (or the legacy `DSH_MODEL`). Only set `DEEPSEEK_BASE_URL` for a trusted compatible endpoint, since the route sends the key there and appends `/chat/completions`.
+
+A successful AI response contains `provider: "deepseek"`, `intent` and a validated `proposal`. Without a key, `provider: "local"` supplies only the parsed intent. Standard borrowing remains available.
+
 ## Commands
 
 | Command | Does |
