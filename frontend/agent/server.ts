@@ -1,35 +1,37 @@
-import { bufferBounds } from "../lib/agent";
-import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { planningPrompt } from "./prompt";
 
-export const hasDeepSeek = () => Boolean(process.env.DEEPSEEK_API_KEY);
+export const hasDeepSeek = () => Boolean(process.env.DEEPSEEK_API_KEY?.trim());
 
-export async function generateIntent(message: string) {
-  const result = await new Promise<string>((resolveOutput, reject) => {
-    const child = spawn(/* turbopackIgnore: true */ process.env.KILN_DSH_PYTHON || "python3", [resolve("agent/run.py")], {
-      env: {
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        NODE_ENV: process.env.NODE_ENV,
-        DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY,
-        DEEPSEEK_BASE_URL: process.env.DEEPSEEK_BASE_URL,
-        DSH_MODEL: process.env.DSH_MODEL,
-      },
-      stdio: ["pipe", "pipe", "ignore"],
-      timeout: 30_000,
-    });
-    let output = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      output += chunk;
-      if (output.length > 16_384) {
-        child.kill();
-        reject(new Error("Agent response is too large"));
-      }
-    });
-    child.on("error", reject);
-    child.stdin.on("error", reject);
-    child.on("close", (code) => code === 0 ? resolveOutput(output) : reject(new Error("The planning agent failed")));
-    child.stdin.end(JSON.stringify({ message, bufferBounds }));
+export async function generateIntent(message: string, signal: AbortSignal): Promise<unknown> {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) throw new Error("DeepSeek is not configured");
+  const base = process.env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com";
+  const response = await fetch(`${base.replace(/\/+$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: process.env.DEEPSEEK_MODEL?.trim() || process.env.DSH_MODEL?.trim() || "deepseek-flash",
+      messages: [
+        { role: "system", content: planningPrompt },
+        { role: "user", content: message },
+      ],
+      response_format: { type: "json_object" },
+      thinking: { type: "disabled" },
+      max_tokens: 2048,
+    }),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
   });
-  return JSON.parse(result) as unknown;
+  if (!response.ok) throw new Error(`DeepSeek HTTP ${response.status}`);
+
+  const choice = (await response.json())?.choices?.[0];
+  const content = choice?.message?.content;
+  if (choice?.finish_reason !== "stop" || typeof content !== "string" || content.length > 16_384) {
+    throw new Error("Invalid DeepSeek completion");
+  }
+  return JSON.parse(content);
 }

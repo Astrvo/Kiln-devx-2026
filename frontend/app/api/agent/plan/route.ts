@@ -7,8 +7,8 @@ export async function POST(request: Request) {
   const message = requested ? planMessage(body) : typeof body?.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 500) return Response.json({ error: "INVALID_REQUEST" }, { status: 400 });
   try {
-    const provider = hasDeepSeek() ? "deepseek-harness" : "local";
-    const raw = provider === "local" ? localIntent(message) : await generateIntent(message);
+    const provider = hasDeepSeek() ? "deepseek" : "local";
+    const raw = provider === "local" ? localIntent(message) : await generateIntent(message, request.signal);
     const intent = requested ?? validateIntent(raw);
     const proposal = provider === "local" ? undefined : validateProposal(raw);
     if (!intent || (provider !== "local" && !proposal)) return Response.json({ error: "INVALID_INTENT" }, { status: 422 });
